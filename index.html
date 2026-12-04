@@ -64,6 +64,7 @@ input:focus-visible + .sw{outline:2px solid var(--peach);outline-offset:2px}
 .lgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));gap:6px;padding:4px 0 14px}.lb{height:38px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit;font-size:15px;cursor:pointer;padding:0}.lb.on{background:var(--peachSoft);border-color:var(--peach);color:var(--peachInk);font-weight:700}.lrow2{display:flex;gap:14px;padding-bottom:4px}
 .mgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.mcol{display:flex;flex-direction:column;gap:8px}.opt.mt{min-height:58px;font-size:15px;line-height:1.25;justify-content:center;text-align:center}.opt.sel{border-color:var(--peach);background:var(--peachSoft)}.opt.bad{border-color:#D9A58A;color:#A15A36}.opt:disabled{cursor:default}
 .hl{background:var(--peachSoft);color:var(--peachInk);border-radius:5px;padding:0 4px;font-weight:700}
+.chat{display:flex;flex-direction:column;gap:10px}.bub{background:var(--card);border:1px solid var(--line);border-radius:16px 16px 16px 4px;padding:12px 14px;max-width:88%;font-size:17px;line-height:1.4}.bub.me{margin-left:auto;background:var(--peachSoft);border-color:#EED3C3;border-radius:16px 16px 4px 16px}
 .sep{border-top:1px solid var(--line);padding-top:10px}
 @media (prefers-reduced-motion: reduce){.bar>div,.sw,.sw::after{transition:none}}
 </style>
@@ -381,7 +382,180 @@ function tomorrowCount(){ var st = storeGet(), t1 = dayStr(1); return Object.key
 function chipText(c){ return c==="#1F2D44" ? "#FFF9EE" : "#1F2D44"; }
 
 function fresh(keep){ return { phase:"start", slow:false, revealed:false, noTTS:false, review:true, reviewSet:[], chosen: keep ? keep.chosen : {voeg:true,ww:true,vnw:true,lw:true,rappel:true,luister:true,woord:true}, lists: keep ? keep.lists : listsGet(), showLists:false, size: keep ? keep.size : 10, introIdx:0, queue:[], perm:{}, pos:0, answered:false, correct:false, ok2:false, picked:-1, typed:"", typedFinal:"", built:[], wrong:[], score:0, round:1 }; }
+var TALKS = [
+{ t:"Nieuwe klasgenoot", c:"Op school. Een nieuwe leerling komt naast je zitten.", s:[
+ ["Salut ! Je suis Léa, je suis nouvelle ici. Tu t'appelles comment ?","Hoi! Ik ben Léa, ik ben hier nieuw. Hoe heet jij?"],
+ [["Salut Léa ! Moi, c'est Lisa. Bienvenue dans la classe !","Hoi Léa! Ik ben Lisa. Welkom in de klas!"],["Enchantée ! Je m'appelle Lisa. Tu viens d'où ?","Aangenaam! Ik heet Lisa. Waar kom je vandaan?"]],
+ ["Tu peux me dire comment sont les profs ici ?","Kun je me zeggen hoe de leraren hier zijn?"],
+ [["La plupart sont sympas, mais le prof de maths est assez sévère.","De meesten zijn tof, maar de wiskundeleraar is vrij streng."],["Ça dépend. La prof de français est géniale, elle explique très bien.","Dat hangt ervan af. De lerares Frans is geweldig, ze legt heel goed uit."]],
+ ["Merci beaucoup ! On mange ensemble à midi ?","Heel erg bedankt! Eten we samen deze middag?"],
+ [["Avec plaisir ! On se retrouve à la cantine.","Met plezier! We zien elkaar in de refter."],["Oui, bonne idée ! À tout à l'heure.","Ja, goed idee! Tot straks."]] ]},
+{ t:"Na een examen", c:"Op school. Een klasgenoot komt net uit het examen.", s:[
+ ["Ah, te voilà ! Alors, comment s'est passé ton examen ?","Ah, daar ben je! En, hoe is je examen gegaan?"],
+ [["Plutôt bien, je pense. Les questions étaient claires.","Vrij goed, denk ik. De vragen waren duidelijk."],["Pas terrible... La dernière question était vraiment difficile.","Niet zo goed... De laatste vraag was echt moeilijk."]],
+ ["Tu as beaucoup étudié hier soir ?","Heb je gisteravond veel gestudeerd?"],
+ [["Oui, jusqu'à onze heures. Je suis crevée !","Ja, tot elf uur. Ik ben doodop!"],["Pas assez, j'aurais dû commencer plus tôt.","Niet genoeg, ik had vroeger moeten beginnen."]],
+ ["Bon, courage pour le prochain ! On se voit demain.","Goed, veel moed voor het volgende! Tot morgen."],
+ [["Merci, toi aussi ! À demain.","Dank je, jij ook! Tot morgen."],["Merci ! Bonne soirée.","Bedankt! Fijne avond."]] ]},
+{ t:"Het weekend", c:"Op de speelplaats, maandagochtend.", s:[
+ ["Salut ! Tu as passé un bon week-end ?","Hoi! Heb je een goed weekend gehad?"],
+ [["Oui, super ! Je suis allée au cinéma avec des amis.","Ja, super! Ik ben met vrienden naar de bioscoop gegaan."],["Pas mal. J'ai surtout dormi et j'ai fait mes devoirs.","Niet slecht. Ik heb vooral geslapen en mijn huiswerk gemaakt."]],
+ ["Et qu'est-ce que tu as fait d'autre ?","En wat heb je nog gedaan?"],
+ [["Dimanche, j'ai fait du vélo avec mon père.","Zondag heb ik met mijn vader gefietst."],["Rien de spécial, j'ai regardé une série.","Niets speciaals, ik heb naar een reeks gekeken."]],
+ ["Ah, la cloche sonne. On y va ?","Ah, de bel gaat. Gaan we?"],
+ [["Oui, allons-y ! À plus tard.","Ja, laten we gaan! Tot later."],["D'accord, on se parle à la récré.","Oké, we praten tijdens de speeltijd."]] ]},
+{ t:"Uitwisselingsleerling", c:"Op school. Je verwelkomt een leerling uit Frankrijk die een week blijft.", s:[
+ ["Bonjour ! Je suis Hugo, je viens de Lille pour l'échange. C'est toi qui m'accueilles ?","Goeiedag! Ik ben Hugo, ik kom uit Rijsel voor de uitwisseling. Ben jij degene die me ontvangt?"],
+ [["Oui, c'est moi ! Bienvenue en Belgique, Hugo.","Ja, dat ben ik! Welkom in België, Hugo."],["Oui, enchantée ! Tu as fait bon voyage ?","Ja, aangenaam! Heb je een goede reis gehad?"]],
+ ["Qu'est-ce qu'on va faire cette semaine ?","Wat gaan we deze week doen?"],
+ [["Demain, on visite Anvers, et jeudi on va à la mer.","Morgen bezoeken we Antwerpen, en donderdag gaan we naar zee."],["On a cours le matin, et l'après-midi on fait des activités.","We hebben 's ochtends les, en in de namiddag doen we activiteiten."]],
+ ["Génial ! Je suis content d'être ici.","Geweldig! Ik ben blij dat ik hier ben."],
+ [["Moi aussi ! Si tu as besoin de quelque chose, dis-le-moi.","Ik ook! Als je iets nodig hebt, zeg het me."],["Tant mieux ! On va bien s'amuser.","Des te beter! We gaan ons goed amuseren."]] ]},
+{ t:"Op een feestje", c:"Op een verjaardagsfeest. Je kent iemand nog niet.", s:[
+ ["Salut ! Je ne crois pas qu'on se connaisse. Tu connais Emma comment ?","Hoi! Ik denk niet dat we elkaar kennen. Hoe ken jij Emma?"],
+ [["On est dans la même classe depuis trois ans.","We zitten al drie jaar in dezelfde klas."],["On fait du hockey ensemble. Et toi ?","We spelen samen hockey. En jij?"]],
+ ["Tu aimes la musique qu'ils passent ?","Vind je de muziek die ze draaien leuk?"],
+ [["Oui, j'adore cette chanson ! On danse ?","Ja, ik ben gek op dit liedje! Dansen we?"],["Bof, ce n'est pas vraiment mon style, je préfère le rock.","Mwa, het is niet echt mijn stijl, ik heb liever rock."]],
+ ["Bon, je vais chercher à boire. Tu veux quelque chose ?","Goed, ik ga iets te drinken halen. Wil jij iets?"],
+ [["Oui, un coca, s'il te plaît. Merci !","Ja, een cola, alsjeblieft. Dank je!"],["Non merci, ça va. À tout à l'heure !","Nee dank je, het gaat. Tot straks!"]] ]},
+{ t:"Na de training", c:"In de kleedkamer na de sporttraining.", s:[
+ ["Ouf, l'entraînement était dur aujourd'hui ! Tu es fatiguée ?","Oef, de training was zwaar vandaag! Ben je moe?"],
+ [["Oui, je suis morte ! On a beaucoup couru.","Ja, ik ben kapot! We hebben veel gelopen."],["Ça va, mais j'ai mal aux jambes.","Het gaat, maar mijn benen doen pijn."]],
+ ["Tu viens au match samedi ?","Kom je naar de match zaterdag?"],
+ [["Oui, bien sûr ! On joue à quelle heure ?","Ja, natuurlijk! Hoe laat spelen we?"],["Je ne sais pas encore, j'ai peut-être un anniversaire.","Ik weet het nog niet, misschien heb ik een verjaardag."]],
+ ["Ok, envoie-moi un message. Bonne soirée !","Oké, stuur me een berichtje. Fijne avond!"],
+ [["Pas de problème. Bonne soirée à toi aussi !","Geen probleem. Jij ook een fijne avond!"],["Je t'écris demain. Salut !","Ik schrijf je morgen. Doei!"]] ]},
+{ t:"Afspreken", c:"Aan de telefoon met een vriend.", s:[
+ ["Coucou ! Tu fais quelque chose demain après-midi ?","Hoi! Doe je iets morgennamiddag?"],
+ [["Non, rien de spécial. Pourquoi ?","Nee, niets speciaals. Waarom?"],["Je dois étudier le matin, mais l'après-midi je suis libre.","Ik moet 's ochtends studeren, maar in de namiddag ben ik vrij."]],
+ ["On pourrait aller en ville ou au cinéma. Tu préfères quoi ?","We zouden naar de stad of naar de bioscoop kunnen gaan. Wat heb je liever?"],
+ [["Plutôt le cinéma, il y a un nouveau film que je veux voir.","Liever de bioscoop, er is een nieuwe film die ik wil zien."],["En ville ! J'ai besoin d'acheter des chaussures.","De stad! Ik moet schoenen kopen."]],
+ ["Parfait ! On se retrouve à quatorze heures devant la gare ?","Perfect! Zien we elkaar om twee uur aan het station?"],
+ [["D'accord, à demain !","Oké, tot morgen!"],["Ça marche. Je t'envoie un message si je suis en retard.","Komt in orde. Ik stuur je een bericht als ik te laat ben."]] ]},
+{ t:"In de rij voor een concert", c:"Je staat in de rij voor een concert naast iemand die je niet kent.", s:[
+ ["Il y a du monde, hein ! Tu les as déjà vus en concert ?","Er is veel volk, hè! Heb je ze al eens live gezien?"],
+ [["Non, c'est la première fois. J'ai hâte !","Nee, het is de eerste keer. Ik kan niet wachten!"],["Oui, l'année dernière à un festival. C'était génial.","Ja, vorig jaar op een festival. Het was geweldig."]],
+ ["C'est quoi, ta chanson préférée ?","Wat is je lievelingsliedje?"],
+ [["Difficile à dire... J'aime surtout leur dernier album.","Moeilijk te zeggen... Ik hou vooral van hun laatste album."],["Celle qu'ils jouent toujours à la fin, je la connais par cœur.","Dat liedje dat ze altijd op het einde spelen, ik ken het vanbuiten."]],
+ ["Ah, les portes s'ouvrent ! Bon concert !","Ah, de deuren gaan open! Fijn concert!"],
+ [["Merci, à toi aussi !","Dank je, jij ook!"],["Merci ! Profite bien !","Bedankt! Geniet ervan!"]] ]},
+{ t:"Op de trein", c:"Op de trein naar Parijs. Iemand gaat naast je zitten.", s:[
+ ["Pardon, cette place est libre ?","Pardon, is deze plaats vrij?"],
+ [["Oui, bien sûr, asseyez-vous.","Ja, natuurlijk, gaat u zitten."],["Oui, attendez, je prends mon sac.","Ja, wacht, ik neem mijn tas weg."]],
+ ["Merci. Vous allez aussi jusqu'à Paris ?","Dank u. Gaat u ook tot Parijs?"],
+ [["Oui, je vais voir ma tante pour le week-end.","Ja, ik ga voor het weekend naar mijn tante."],["Oui, c'est un voyage scolaire, toute ma classe est dans le train.","Ja, het is een schoolreis, mijn hele klas zit op de trein."]],
+ ["C'est sympa ! Je vous souhaite un bon séjour.","Dat is leuk! Ik wens u een fijn verblijf."],
+ [["Merci, vous aussi ! Bon voyage.","Dank u, u ook! Goede reis."],["Merci beaucoup, bonne journée !","Hartelijk dank, nog een fijne dag!"]] ]},
+{ t:"Camping of jeugdherberg", c:"In de jeugdherberg. Iemand komt in je kamer slapen.", s:[
+ ["Salut ! On partage la chambre, je crois. Tu es là depuis quand ?","Hoi! We delen de kamer, denk ik. Sinds wanneer ben je hier?"],
+ [["Depuis hier soir. Je reste encore deux nuits.","Sinds gisteravond. Ik blijf nog twee nachten."],["Je suis arrivée ce matin avec mon école.","Ik ben vanochtend aangekomen met mijn school."]],
+ ["Tu as déjà visité la ville ? Qu'est-ce qu'il faut voir ?","Heb je de stad al bezocht? Wat moet je zien?"],
+ [["Oui, le vieux port est très joli, surtout le soir.","Ja, de oude haven is heel mooi, vooral 's avonds."],["Pas encore, mais on m'a conseillé le musée et le marché.","Nog niet, maar men raadde me het museum en de markt aan."]],
+ ["Merci pour le conseil ! Bonne nuit, alors.","Bedankt voor de tip! Slaapwel dan."],
+ [["De rien ! Bonne nuit.","Graag gedaan! Slaapwel."],["Bonne nuit, à demain !","Slaapwel, tot morgen!"]] ]},
+{ t:"In het hotel", c:"Aan het onthaal van een hotel bij aankomst.", s:[
+ ["Bonsoir et bienvenue ! Vous avez une réservation ?","Goedenavond en welkom! Hebt u een reservatie?"],
+ [["Oui, au nom de Peeters, pour deux nuits.","Ja, op naam van Peeters, voor twee nachten."],["Bonsoir ! Oui, mes parents ont réservé une chambre pour trois.","Goedenavond! Ja, mijn ouders hebben een kamer voor drie gereserveerd."]],
+ ["Parfait. Vous avez fait bon voyage ?","Perfect. Hebt u een goede reis gehad?"],
+ [["Oui, merci, mais il y avait beaucoup de bouchons.","Ja, dank u, maar er waren veel files."],["Très bien, merci. À quelle heure est le petit-déjeuner ?","Heel goed, dank u. Hoe laat is het ontbijt?"]],
+ ["Voici votre clé, chambre 12. Bonne soirée !","Hier is uw sleutel, kamer 12. Fijne avond!"],
+ [["Merci beaucoup, bonne soirée !","Hartelijk dank, fijne avond!"],["Merci ! À demain.","Dank u! Tot morgen."]] ]},
+{ t:"De weg vragen", c:"In een Franse stad. Je vraagt de weg en de persoon is heel praatgraag.", s:[
+ ["Vous cherchez quelque chose ? Je peux vous aider ?","Zoekt u iets? Kan ik u helpen?"],
+ [["Oui, merci ! Je cherche la gare, c'est loin ?","Ja, graag! Ik zoek het station, is dat ver?"],["Oui, s'il vous plaît. Où est l'office du tourisme ?","Ja, alstublieft. Waar is de toeristische dienst?"]],
+ ["C'est à cinq minutes, tout droit puis à gauche. Vous êtes en vacances ?","Het is op vijf minuten, rechtdoor en dan links. Bent u op vakantie?"],
+ [["Oui, je suis ici pour une semaine avec ma famille.","Ja, ik ben hier een week met mijn familie."],["Non, je suis en voyage scolaire, nous venons de Belgique.","Nee, ik ben op schoolreis, we komen uit België."]],
+ ["Alors, profitez bien de la ville ! Bonne journée.","Geniet dan goed van de stad! Nog een fijne dag."],
+ [["Merci beaucoup pour votre aide ! Au revoir.","Hartelijk dank voor uw hulp! Tot ziens."],["Merci, vous êtes très gentil ! Bonne journée.","Dank u, u bent heel vriendelijk! Nog een fijne dag."]] ]},
+{ t:"Op restaurant", c:"Op restaurant in Frankrijk. De ober komt naar je tafel.", s:[
+ ["Bonjour ! Vous avez choisi ?","Goeiedag! Hebt u gekozen?"],
+ [["Oui, je vais prendre le plat du jour, s'il vous plaît.","Ja, ik neem de dagschotel, alstublieft."],["Pas encore. Qu'est-ce que vous me conseillez ?","Nog niet. Wat raadt u me aan?"]],
+ ["Très bien. Et comme boisson ?","Heel goed. En als drank?"],
+ [["Une carafe d'eau, s'il vous plaît.","Een karaf water, alstublieft."],["Un jus d'orange, merci.","Een sinaasappelsap, dank u."]],
+ ["Je vous apporte ça tout de suite. Bon appétit !","Ik breng het u meteen. Smakelijk!"],
+ [["Merci beaucoup !","Hartelijk dank!"],["Merci, c'est gentil !","Dank u, dat is vriendelijk!"]] ]},
+{ t:"Op de markt", c:"Op de markt bij een groenteverkoper.", s:[
+ ["Bonjour ! Qu'est-ce qu'il vous faut aujourd'hui ?","Goeiedag! Wat mag het zijn vandaag?"],
+ [["Bonjour ! Je voudrais un kilo de tomates, s'il vous plaît.","Goeiedag! Ik had graag een kilo tomaten, alstublieft."],["Bonjour ! Elles sont à combien, les fraises ?","Goeiedag! Hoeveel kosten de aardbeien?"]],
+ ["Voilà. Avec ceci ?","Alstublieft. Mag het iets meer zijn?"],
+ [["C'est tout, merci. Je vous dois combien ?","Dat is alles, dank u. Hoeveel ben ik u schuldig?"],["Oui, une salade aussi, s'il vous plaît.","Ja, ook een krop sla, alstublieft."]],
+ ["Ça fait six euros. Bonne journée !","Dat is zes euro. Nog een fijne dag!"],
+ [["Voilà. Merci, au revoir !","Alstublieft. Dank u, tot ziens!"],["Merci, bonne journée à vous aussi !","Dank u, ook voor u een fijne dag!"]] ]},
+{ t:"In de bakkerij", c:"In de bakkerij van het vakantiedorp, waar je elke ochtend komt.", s:[
+ ["Ah, bonjour ! Comme d'habitude, une baguette ?","Ah, goeiedag! Zoals gewoonlijk, een stokbrood?"],
+ [["Oui, et deux croissants aussi, s'il vous plaît.","Ja, en ook twee croissants, alstublieft."],["Bonjour ! Aujourd'hui, je prends plutôt un pain aux céréales.","Goeiedag! Vandaag neem ik liever een meergranenbrood."]],
+ ["Vous restez encore longtemps au village ?","Blijft u nog lang in het dorp?"],
+ [["Non, malheureusement, nous partons samedi.","Nee, jammer genoeg vertrekken we zaterdag."],["Encore une semaine, on adore la région !","Nog een week, we zijn dol op de streek!"]],
+ ["Alors, à demain ! Bonne journée.","Dan tot morgen! Nog een fijne dag."],
+ [["À demain ! Bonne journée.","Tot morgen! Nog een fijne dag."],["Merci, à vous aussi !","Dank u, u ook!"]] ]},
+{ t:"Familie aan de telefoon", c:"Je Franstalige tante uit Namen belt.", s:[
+ ["Allô ? Bonjour ma chérie, c'est tata ! Ça va ?","Hallo? Dag schat, het is tante! Gaat het?"],
+ [["Bonjour tata ! Oui, ça va bien, et toi ?","Dag tante! Ja, het gaat goed, en met jou?"],["Bonjour ! Ça va, un peu fatiguée à cause des examens.","Dag! Het gaat, een beetje moe door de examens."]],
+ ["Et l'école, comment ça se passe cette année ?","En school, hoe gaat het dit jaar?"],
+ [["Bien ! J'ai de bonnes notes en français.","Goed! Ik heb goede punten voor Frans."],["C'est beaucoup de travail, mais ça va.","Het is veel werk, maar het lukt."]],
+ ["Je suis contente ! Fais un bisou à tes parents. On se voit à Noël !","Ik ben blij! Geef je ouders een kus. We zien elkaar met Kerstmis!"],
+ [["Oui, à Noël ! Gros bisous, tata.","Ja, met Kerstmis! Dikke kus, tante."],["Merci pour ton appel ! À bientôt.","Bedankt voor je telefoontje! Tot binnenkort."]] ]},
+{ t:"De buren op vakantie", c:"Je komt aan in het vakantiehuis. De buurvrouw komt goeiedag zeggen.", s:[
+ ["Bonjour ! Vous êtes les nouveaux locataires ? Bienvenue !","Goeiedag! Zijn jullie de nieuwe huurders? Welkom!"],
+ [["Bonjour ! Oui, nous sommes arrivés ce matin.","Goeiedag! Ja, we zijn vanochtend aangekomen."],["Bonjour, merci ! Oui, nous restons deux semaines.","Goeiedag, dank u! Ja, we blijven twee weken."]],
+ ["Vous venez d'où ?","Waar komen jullie vandaan?"],
+ [["Nous venons d'Anvers, en Belgique.","We komen uit Antwerpen, in België."],["De Belgique, près d'Anvers. C'est la première fois qu'on vient ici.","Uit België, vlak bij Antwerpen. Het is de eerste keer dat we hier komen."]],
+ ["Si vous avez besoin de quelque chose, je suis juste à côté !","Als jullie iets nodig hebben, ik woon vlak hiernaast!"],
+ [["C'est très gentil, merci beaucoup !","Dat is heel vriendelijk, hartelijk dank!"],["Merci ! Bonne journée, madame.","Dank u! Nog een fijne dag, mevrouw."]] ]},
+{ t:"Bij het gastgezin", c:"Je komt aan bij een gastgezin voor een taalverblijf.", s:[
+ ["Bonjour et bienvenue chez nous ! Tu as fait bon voyage ?","Goeiedag en welkom bij ons! Heb je een goede reis gehad?"],
+ [["Oui, merci ! Le train était à l'heure.","Ja, dank u! De trein was op tijd."],["Oui, mais c'était long, je suis un peu fatiguée.","Ja, maar het was lang, ik ben een beetje moe."]],
+ ["Est-ce qu'il y a des choses que tu ne manges pas ?","Zijn er dingen die je niet eet?"],
+ [["Non, je mange de tout, merci.","Nee, ik eet alles, dank u."],["Je ne mange pas de poisson, mais à part ça, tout va.","Ik eet geen vis, maar voor de rest is alles goed."]],
+ ["D'accord ! Viens, je te montre ta chambre.","Oké! Kom, ik toon je je kamer."],
+ [["Merci beaucoup, c'est très gentil.","Hartelijk dank, dat is heel vriendelijk."],["Avec plaisir, merci de m'accueillir !","Met plezier, bedankt dat ik hier mag logeren!"]] ]},
+{ t:"Eerste dag studentenjob", c:"Eerste dag in een zomerjob. Een collega begroet je.", s:[
+ ["Salut ! C'est ton premier jour ? Moi, c'est Thomas.","Hoi! Is het je eerste dag? Ik ben Thomas."],
+ [["Oui, enchantée Thomas ! Je m'appelle Lisa.","Ja, aangenaam Thomas! Ik heet Lisa."],["Oui, c'est mon premier jour. Je suis un peu stressée !","Ja, het is mijn eerste dag. Ik ben een beetje zenuwachtig!"]],
+ ["Tu as déjà travaillé dans un magasin ?","Heb je al eens in een winkel gewerkt?"],
+ [["Non, c'est ma première expérience.","Nee, het is mijn eerste ervaring."],["Oui, l'été dernier dans une boulangerie.","Ja, vorige zomer in een bakkerij."]],
+ ["Ne t'inquiète pas, tu vas vite apprendre. Si tu as une question, demande-moi !","Maak je geen zorgen, je leert het snel. Als je een vraag hebt, vraag het me!"],
+ [["Merci, c'est gentil !","Dank je, dat is lief!"],["Super, merci pour ton aide !","Super, bedankt voor je hulp!"]] ]},
+{ t:"Voor een sollicitatiegesprek", c:"Je wacht op je sollicitatiegesprek. De verantwoordelijke komt je halen.", s:[
+ ["Bonjour, mademoiselle ! Vous avez trouvé facilement ?","Goeiedag, juffrouw! Hebt u het gemakkelijk gevonden?"],
+ [["Bonjour ! Oui, sans problème, je suis venue en bus.","Goeiedag! Ja, zonder probleem, ik ben met de bus gekomen."],["Bonjour ! Oui, merci, le GPS m'a bien aidée.","Goeiedag! Ja, dank u, de gps heeft me goed geholpen."]],
+ ["Vous voulez boire quelque chose avant de commencer ?","Wilt u iets drinken voor we beginnen?"],
+ [["Un verre d'eau, s'il vous plaît.","Een glas water, alstublieft."],["Non merci, ça va.","Nee dank u, het gaat."]],
+ ["Très bien, suivez-moi, on va dans mon bureau.","Heel goed, volgt u mij, we gaan naar mijn kantoor."],
+ [["Avec plaisir, merci.","Met plezier, dank u."],["Je vous suis, merci.","Ik volg u, dank u."]] ]},
+{ t:"Het weer", c:"Aan de bushalte met een buurman.", s:[
+ ["Bonjour ! Quel temps aujourd'hui, hein ?","Goeiedag! Wat een weer vandaag, hè?"],
+ [["Oui, il fait vraiment froid ! Il paraît qu'il va neiger.","Ja, het is echt koud! Naar het schijnt gaat het sneeuwen."],["Oui, il pleut depuis ce matin, j'en ai marre !","Ja, het regent al sinds vanochtend, ik ben het beu!"]],
+ ["Vous aimez mieux l'été ou l'hiver ?","Hebt u liever de zomer of de winter?"],
+ [["L'été, sans hésiter ! J'adore aller à la mer.","De zomer, zonder twijfel! Ik ga graag naar zee."],["L'hiver, parce qu'on peut faire du ski.","De winter, omdat je kunt skiën."]],
+ ["Ah, voilà mon bus ! Bonne journée !","Ah, daar is mijn bus! Nog een fijne dag!"],
+ [["Bonne journée à vous aussi !","Ook voor u een fijne dag!"],["Au revoir, à demain peut-être !","Tot ziens, misschien tot morgen!"]] ]},
+{ t:"Hoe gaat het?", c:"Je komt een oude vriendin tegen in de stad.", s:[
+ ["Oh, salut ! Ça fait longtemps ! Comment tu vas ?","Oh, hoi! Lang geleden! Hoe gaat het met je?"],
+ [["Très bien, merci ! Et toi, quoi de neuf ?","Heel goed, dank je! En met jou, nog nieuws?"],["Ça va ! Je suis en pleine période d'examens.","Het gaat! Ik zit volop in de examens."]],
+ ["Qu'est-ce que tu fais en ce moment, à part l'école ?","Wat doe je momenteel, buiten school?"],
+ [["Je fais du théâtre le mercredi, c'est super.","Ik doe op woensdag aan toneel, het is super."],["Pas grand-chose, je travaille le samedi dans un magasin.","Niet veel, ik werk op zaterdag in een winkel."]],
+ ["Il faut qu'on se voie un de ces jours ! Je t'écris.","We moeten elkaar een dezer dagen zien! Ik stuur je een berichtje."],
+ [["Oui, avec plaisir ! À bientôt.","Ja, met plezier! Tot binnenkort."],["Bonne idée ! Ça m'a fait plaisir de te voir.","Goed idee! Het deed me plezier je te zien."]] ]},
+{ t:"Vakantieplannen", c:"Op school, net voor de zomervakantie.", s:[
+ ["Plus que trois jours ! Tu pars où cet été ?","Nog maar drie dagen! Waar ga je deze zomer naartoe?"],
+ [["On va en Espagne pendant deux semaines.","We gaan twee weken naar Spanje."],["On ne part pas cette année, je vais travailler.","We vertrekken dit jaar niet, ik ga werken."]],
+ ["Et qu'est-ce que tu vas faire pendant ces vacances ?","En wat ga je doen tijdens die vakantie?"],
+ [["Surtout me reposer à la plage et visiter Barcelone.","Vooral uitrusten op het strand en Barcelona bezoeken."],["Je vais travailler dans un café et voir mes amis.","Ik ga in een café werken en mijn vrienden zien."]],
+ ["Super ! Envoie-moi des photos. Bonnes vacances !","Super! Stuur me foto's. Fijne vakantie!"],
+ [["Promis ! Bonnes vacances à toi aussi !","Beloofd! Jij ook een fijne vakantie!"],["Merci, toi aussi ! On s'écrit.","Dank je, jij ook! We schrijven elkaar."]] ]},
+{ t:"Film, serie of muziek", c:"Op de speelplaats met een klasgenoot.", s:[
+ ["Tu as vu la nouvelle série dont tout le monde parle ?","Heb je de nieuwe reeks gezien waar iedereen over praat?"],
+ [["Oui, je l'ai regardée en un week-end ! C'était génial.","Ja, ik heb ze in één weekend bekeken! Het was geweldig."],["Non, pas encore. Elle parle de quoi ?","Nee, nog niet. Waarover gaat ze?"]],
+ ["Tu me conseilles quoi d'autre à regarder ?","Wat raad je me nog aan om te kijken?"],
+ [["Je te conseille un film français, « Intouchables », il est très drôle.","Ik raad je een Franse film aan, « Intouchables », hij is heel grappig."],["Je regarde surtout des documentaires sur les animaux.","Ik kijk vooral naar documentaires over dieren."]],
+ ["Merci, je vais regarder ça ce week-end ! À plus !","Bedankt, ik ga dat dit weekend bekijken! Tot later!"],
+ [["Tu me diras si tu as aimé ! À plus !","Laat me weten of je het leuk vond! Tot later!"],["Bon visionnage ! Salut !","Veel kijkplezier! Doei!"]] ]}
+];
+var TALK_KEY="frans-talk-v1";
+function pickTalk(){ var last=[]; try{ last=JSON.parse(localStorage.getItem(TALK_KEY)||"[]"); }catch(e){} var c=[]; for(var i=0;i<TALKS.length;i++) if(last.indexOf(i)<0) c.push(i); if(!c.length) c=TALKS.map(function(_,i){return i;}); var k=c[Math.floor(Math.random()*c.length)]; last.push(k); last=last.slice(-8); try{ localStorage.setItem(TALK_KEY,JSON.stringify(last)); }catch(e){} return k; }
 var S = fresh();
+S.phase="talk"; S.talk={i:pickTalk(),p:0,rev:false,tr:{}};
 function norm(x){ return String(x||"").trim().toLowerCase().replace(/[’`]/g,"'").replace(/\s+/g," "); }
 function esc(x){ return String(x).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
 function shuffle(n){ var a=[]; for(var i=0;i<n;i++) a.push(i); for(var j=n-1;j>0;j--){ var k=Math.floor(Math.random()*(j+1)); var t=a[j]; a[j]=a[k]; a[k]=t; } return a; }
@@ -418,6 +592,10 @@ var A = {
   remove: function(j){ if(S.answered) return; var b=S.built.slice(); b.splice(+j,1); set({built:b}); },
   check: function(){ var ex=cur(); if(ex.t==="build"){ var made=S.built.map(function(k){return ex.tiles[k];}).join(" "); finish(norm(made)===norm(ex.ans)); } else { var g=norm(S.typed); var ok=ex.accept.map(norm).indexOf(g)>=0; var alt=!ok && !!(ex.ok2&&ex.ok2[g]); finish(ok||alt,{ok2:alt,typedFinal:g}); } },
   next: function(){ var r={answered:false,correct:false,ok2:false,picked:-1,typed:"",typedFinal:"",built:[],revealed:false,mSel:"",mDone:[],mErr:0,mBad:""}; if(S.pos+1>=S.queue.length) r.phase="end"; else r.pos=S.pos+1; set(r); window.scrollTo(0,0); autoSay(); },
+  talkNext: function(){ var t=S.talk, s=TALKS[t.i].s; if(t.p%2===1 && !t.rev){ t.rev=true; render(); return; } if(t.p>=s.length-1){ A.talkSkip(); return; } t.p++; t.rev=false; render(); if(t.p%2===0) speak(s[t.p][0]); },
+  talkSkip: function(){ set({phase:"start"}); },
+  talkTr: function(v){ S.talk.tr[v]=!S.talk.tr[v]; render(); },
+  talkOther: function(){ S.talk={i:pickTalk(),p:0,rev:false,tr:{}}; render(); speak(TALKS[S.talk.i].s[0][0]); },
   retry: function(){ var q=S.wrong.map(function(id){ var e=EX[id]; if(e.wi===undefined) return id; EX.push(wordEx(e.wi,{dir:dirOf(e.ty),avoidT:e.ty,avoidC:e.ci})); var n=EX.length-1; KEYIDX[itemKey(EX[n])]=n; return n; }); set({phase:"ex",queue:q,perm:perms(q),wrong:[],pos:0,score:0,round:S.round+1,answered:false,correct:false,ok2:false,picked:-1,typed:"",typedFinal:"",built:[],revealed:false,mSel:"",mDone:[],mErr:0,mBad:""}); window.scrollTo(0,0); autoSay(); },
   restart: function(){ S=fresh(S); render(); window.scrollTo(0,0); }
 };
@@ -430,7 +608,19 @@ var FLOWER = '<svg aria-hidden="true" width="92" height="120" viewBox="0 0 92 12
 
 function render(){
   var h="";
-  if(S.phase==="start"){
+  if(S.phase==="talk"){
+    var T=TALKS[S.talk.i], tk=S.talk;
+    h+='<div class="grow"><div class="head"><span class="small muted">Even opwarmen · smalltalk</span><button class="link" data-a="talkSkip">Overslaan</button></div>';
+    h+='<h1 style="margin:6px 0 2px">'+esc(T.t)+'</h1><p class="s15 muted" style="margin:0 0 14px">'+esc(T.c)+'</p><div class="chat">';
+    for(var q=0;q<=tk.p;q++){
+      if(q%2===0){ var L=T.s[q]; h+='<div class="bub"><div class="saywrap"><div style="flex-grow:1">'+esc(L[0])+'</div>'+spk(L[0])+'</div>'+(tk.tr[q]?'<div class="s15 muted" style="margin-top:4px">'+esc(L[1])+'</div>':'<button class="link small" style="padding:4px 0 0" data-a="talkTr" data-v="'+q+'">Toon vertaling</button>')+'</div>'; }
+      else { var shown=(q<tk.p)||tk.rev; h+='<div class="bub me">'; if(!shown) h+='<div class="small" style="font-weight:700">Jouw beurt</div><div class="s15">'+(q===5?'Sluit het gesprek af.':'Antwoord hardop.')+' Tik daarna op Volgende.</div>'; else { h+='<div class="small muted" style="margin-bottom:4px">Zo kan het bijvoorbeeld:</div>'; T.s[q].forEach(function(a2,n){ h+='<div class="saywrap"'+(n?' style="margin-top:8px"':'')+'><div style="flex-grow:1">'+esc(a2[0])+'<div class="s15 muted">'+esc(a2[1])+'</div></div>'+spk(a2[0])+'</div>'; }); } h+='</div>'; }
+    }
+    h+='</div><div class="bottom">';
+    var done=tk.p===5&&tk.rev;
+    h+=done?'<button class="btn" data-a="talkSkip">Naar de oefeningen</button><button class="btn2" data-a="talkOther">Nog een gesprekje</button>':'<button class="btn" data-a="talkNext">Volgende</button>';
+    h+='</div></div>';
+  } else if(S.phase==="start"){
     addWordEx(); var dw=[], due=dueIds(), nd=S.review?due.length:0, planned=nd+buildQueue(S.chosen,S.size).filter(function(i){ return !S.review || due.indexOf(i)<0; }).length, min=Math.max(1,Math.round(planned*0.5));
     var dn=["zondag","maandag","dinsdag","woensdag","donderdag","vrijdag","zaterdag"], mn=["januari","februari","maart","april","mei","juni","juli","augustus","september","oktober","november","december"], now=new Date();
     h+='<div class="grow"><div><div class="small muted">'+dn[now.getDay()]+' '+now.getDate()+' '+mn[now.getMonth()]+'</div><div class="hello">Bonjour !</div></div>'+((due.length+dw.length)?'<div class="list"><label class="row" for="t-review"><span class="txt"><span>Herhalen van vorige keer</span><span class="small muted">'+(due.length+dw.length)+((due.length+dw.length)===1?' oefening':' oefeningen')+' · komen eerst</span></span><input class="sr" type="checkbox" id="t-review" data-a="toggleReview"'+(S.review?' checked':'')+'><span class="sw" aria-hidden="true"></span></label></div>':'')+'<h1>Wat wil je oefenen?</h1><div class="list">';
