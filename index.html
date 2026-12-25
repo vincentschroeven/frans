@@ -321,9 +321,11 @@ function dueWordIdx(day){ var st=storeGet(), t=dayStr(day||0); return Object.key
 function wordsInLists(){ var L=S.lists, out=[]; WORDS.forEach(function(w,i){ if(w[2].some(function(l){ return L.indexOf(l)>=0; })) out.push(i); }); return out; }
 function addWordEx(){
   EX.length = BASE_N;
-  var st=storeGet(), due = dueWordIdx(0), pick=due.slice();
+  var st=storeGet(), due = dueWordIdx(0);
+  if(S.size>0 && due.length>S.size){ due.sort(function(a,b){ var ra=st["woord|"+WORDS[a][0]+"|"+WORDS[a][1]], rb=st["woord|"+WORDS[b][0]+"|"+WORDS[b][1]]; return (ra.due<rb.due?-1:ra.due>rb.due?1:0)||(ra.box-rb.box); }); due=due.slice(0,S.size); }
+  var pick=due.slice();
   if(S.chosen.woord){
-    var n = S.size>0 ? S.size : 20, pool=wordsInLists().filter(function(i){ return pick.indexOf(i)<0; });
+    var n = S.size>0 ? Math.max(3, S.size-due.length) : 20, pool=wordsInLists().filter(function(i){ return pick.indexOf(i)<0; });
     var fresh1=pool.filter(function(i){ return !st["woord|"+WORDS[i][0]+"|"+WORDS[i][1]]; }), p=shuffle(fresh1.length);
     for(var j=0;j<p.length&&pick.length-due.length<n;j++) pick.push(fresh1[p[j]]);
     var rest=pool.filter(function(i){ return pick.indexOf(i)<0; }), p3=shuffle(rest.length);
@@ -372,8 +374,11 @@ var GAPS = [1, 2, 4, 7, 14];
 function record(id, correct){ var e=EX[id]; if(e.noRec) return; recordKey(itemKey(e), correct, e.ty!==undefined?{lt:e.ty,lc:e.ci}:null); if(e.wks) e.wks.forEach(function(k){ recordKey(k, correct); }); }
 function recordKey(k, correct, info){
   var st = storeGet(), rec = st[k], t = dayStr(0);
+  var isW = k.indexOf("woord|")===0;
   if(!correct){ st[k] = { box: 0, due: dayStr(1) }; }
-  else if(rec && rec.due <= t){ var b = rec.box + 1; if(b >= GAPS.length) delete st[k]; else st[k] = { box: b, due: dayStr(GAPS[b]) }; }
+  else if(!rec){ if(isW) st[k] = { box: 1, due: dayStr(GAPS[1]) }; }
+  else if(rec.done){ }
+  else if(rec.due <= t){ var b = rec.box + 1; if(b >= GAPS.length){ if(isW) st[k] = { box: b, due: "9999-12-31", done: 1 }; else delete st[k]; } else st[k] = { box: b, due: dayStr(GAPS[b]) }; }
   if(st[k] && info){ st[k].lt=info.lt; st[k].lc=info.lc; }
   storeSet(st);
 }
@@ -552,6 +557,11 @@ var TALKS = [
  ["Merci, je vais regarder ça ce week-end ! À plus !","Bedankt, ik ga dat dit weekend bekijken! Tot later!"],
  [["Tu me diras si tu as aimé ! À plus !","Laat me weten of je het leuk vond! Tot later!"],["Bon visionnage ! Salut !","Veel kijkplezier! Doei!"]] ]}
 ];
+var DAYS_KEY="frans-dagen-v1";
+function daysGet(){ try{ return JSON.parse(localStorage.getItem(DAYS_KEY)||"[]")||[]; }catch(e){ return []; } }
+function dayDone(){ var d=daysGet(), t=dayStr(0); if(d.indexOf(t)<0){ d.push(t); d=d.slice(-120); try{ localStorage.setItem(DAYS_KEY, JSON.stringify(d)); }catch(e){} } }
+function streak(){ var d=daysGet(), n=0, o=d.indexOf(dayStr(0))>=0?0:-1; while(d.indexOf(dayStr(o-n))>=0) n++; return n; }
+function wordStats(){ var st=storeGet(), seen=0, vast=0; for(var k in st){ if(k.indexOf("woord|")!==0 || WK[k]===undefined) continue; seen++; if(st[k].done||st[k].box>=3) vast++; } return {seen:seen, vast:vast}; }
 var TALK_KEY="frans-talk-v1";
 function pickTalk(){ var last=[]; try{ last=JSON.parse(localStorage.getItem(TALK_KEY)||"[]"); }catch(e){} var c=[]; for(var i=0;i<TALKS.length;i++) if(last.indexOf(i)<0) c.push(i); if(!c.length) c=TALKS.map(function(_,i){return i;}); var k=c[Math.floor(Math.random()*c.length)]; last.push(k); last=last.slice(-8); try{ localStorage.setItem(TALK_KEY,JSON.stringify(last)); }catch(e){} return k; }
 var S = fresh();
@@ -563,7 +573,8 @@ function perms(q){ var p={}; q.forEach(function(id){ var e=EX[id]; if(e.t==="mc"
 function buildQueue(chosen,size){ var lists={},order=[]; EX.forEach(function(e,i){ if(!chosen[e.key])return; if(!lists[e.key]){lists[e.key]=[];order.push(e.key);} lists[e.key].push(i); }); order.forEach(function(k){ var L=lists[k], p=shuffle(L.length); lists[k]=p.map(function(j){ return L[j]; }); }); var q=[],more=true; while(more){more=false; order.forEach(function(k){ for(var r=0;r<(k==="woord"?2:1);r++) if(lists[k].length){q.push(lists[k].shift());more=true;} });} return size>0?q.slice(0,size):q; }
 function set(u){ for(var k in u) S[k]=u[k]; render(); }
 function cur(){ return EX[S.queue[S.pos]]; }
-function finish(correct, extra){ var id=S.queue[S.pos], w=S.wrong.slice(); record(id, correct); if(!correct && w.indexOf(id)<0) w.push(id); var u={answered:true,correct:correct,score:S.score+(correct?1:0),wrong:w}; if(extra) for(var k in extra) u[k]=extra[k]; set(u); }
+function finish(correct, extra){ var id=S.queue[S.pos], w=S.wrong.slice(), e0=EX[id]; record(id, correct); if(!correct && w.indexOf(id)<0 && !e0.rq) w.push(id); var u={answered:true,correct:correct,score:S.score+(correct?1:0),wrong:w};
+  if(!correct && S.round===1 && e0.wi!==undefined && !e0.rq){ EX.push(wordEx(e0.wi,{dir:dirOf(e0.ty),avoidT:e0.ty,avoidC:e0.ci})); var n=EX.length-1; EX[n].rq=1; var q=S.queue.slice(); q.splice(Math.min(S.pos+4,q.length),0,n); var pm=perms([n]); for(var pk in pm) S.perm[pk]=pm[pk]; u.queue=q; u.rqNote=true; } if(extra) for(var k in extra) u[k]=extra[k]; set(u); }
 function startLesson(){ addWordEx(); var q=buildQueue(S.chosen,S.size); var due = S.review ? dueIds() : []; q = due.concat(q.filter(function(i){ return due.indexOf(i)<0; })); if(!q.length) return; set({phase:"ex",queue:q,reviewSet:due,perm:perms(q),pos:0,wrong:[],score:0,round:1,answered:false,correct:false,ok2:false,picked:-1,typed:"",typedFinal:"",built:[],mSel:"",mDone:[],mErr:0,mBad:""}); window.scrollTo(0,0); }
 
 var A = {
@@ -591,7 +602,7 @@ var A = {
   add: function(k){ if(S.answered) return; set({built:S.built.concat([+k])}); },
   remove: function(j){ if(S.answered) return; var b=S.built.slice(); b.splice(+j,1); set({built:b}); },
   check: function(){ var ex=cur(); if(ex.t==="build"){ var made=S.built.map(function(k){return ex.tiles[k];}).join(" "); finish(norm(made)===norm(ex.ans)); } else { var g=norm(S.typed); var ok=ex.accept.map(norm).indexOf(g)>=0; var alt=!ok && !!(ex.ok2&&ex.ok2[g]); finish(ok||alt,{ok2:alt,typedFinal:g}); } },
-  next: function(){ var r={answered:false,correct:false,ok2:false,picked:-1,typed:"",typedFinal:"",built:[],revealed:false,mSel:"",mDone:[],mErr:0,mBad:""}; if(S.pos+1>=S.queue.length) r.phase="end"; else r.pos=S.pos+1; set(r); window.scrollTo(0,0); autoSay(); },
+  next: function(){ var r={rqNote:false,answered:false,correct:false,ok2:false,picked:-1,typed:"",typedFinal:"",built:[],revealed:false,mSel:"",mDone:[],mErr:0,mBad:""}; if(S.pos+1>=S.queue.length){ r.phase="end"; dayDone(); } else r.pos=S.pos+1; set(r); window.scrollTo(0,0); autoSay(); },
   talkNext: function(){ var t=S.talk, s=TALKS[t.i].s; if(t.p%2===1 && !t.rev){ t.rev=true; render(); return; } if(t.p>=s.length-1){ A.talkSkip(); return; } t.p++; t.rev=false; render(); if(t.p%2===0) speak(s[t.p][0]); },
   talkSkip: function(){ set({phase:"start"}); },
   talkTr: function(v){ S.talk.tr[v]=!S.talk.tr[v]; render(); },
@@ -623,10 +634,10 @@ function render(){
   } else if(S.phase==="start"){
     addWordEx(); var dw=[], due=dueIds(), nd=S.review?due.length:0, planned=nd+buildQueue(S.chosen,S.size).filter(function(i){ return !S.review || due.indexOf(i)<0; }).length, min=Math.max(1,Math.round(planned*0.5));
     var dn=["zondag","maandag","dinsdag","woensdag","donderdag","vrijdag","zaterdag"], mn=["januari","februari","maart","april","mei","juni","juli","augustus","september","oktober","november","december"], now=new Date();
-    h+='<div class="grow"><div><div class="small muted">'+dn[now.getDay()]+' '+now.getDate()+' '+mn[now.getMonth()]+'</div><div class="hello">Bonjour !</div></div>'+((due.length+dw.length)?'<div class="list"><label class="row" for="t-review"><span class="txt"><span>Herhalen van vorige keer</span><span class="small muted">'+(due.length+dw.length)+((due.length+dw.length)===1?' oefening':' oefeningen')+' · komen eerst</span></span><input class="sr" type="checkbox" id="t-review" data-a="toggleReview"'+(S.review?' checked':'')+'><span class="sw" aria-hidden="true"></span></label></div>':'')+'<h1>Wat wil je oefenen?</h1><div class="list">';
+    h+='<div class="grow"><div><div class="small muted">'+dn[now.getDay()]+' '+now.getDate()+' '+mn[now.getMonth()]+'</div><div class="hello">Bonjour !</div>'+(function(){ var n=streak(); return n>=2?'<div class="s15 muted" style="margin-top:4px">'+n+' dagen op rij geoefend</div>':''; })()+'</div>'+((due.length+dw.length)?'<div class="list"><label class="row" for="t-review"><span class="txt"><span>Herhalen van vorige keer</span><span class="small muted">'+(due.length+dw.length)+((due.length+dw.length)===1?' oefening':' oefeningen')+' · komen eerst</span></span><input class="sr" type="checkbox" id="t-review" data-a="toggleReview"'+(S.review?' checked':'')+'><span class="sw" aria-hidden="true"></span></label></div>':'')+'<h1>Wat wil je oefenen?</h1><div class="list">';
     TOPICS.forEach(function(tp){ h+='<label class="row" for="t-'+tp.key+'"><span class="txt"><span>'+esc(tp.name)+'</span><span class="small muted">'+tp.ex.length+' oefeningen</span></span><input class="sr" type="checkbox" id="t-'+tp.key+'" data-a="toggle" data-v="'+tp.key+'"'+(S.chosen[tp.key]?' checked':'')+'><span class="sw" aria-hidden="true"></span></label>'; });
     var nl=S.lists.length, nw=wordsInLists().length;
-    h+='<label class="row" for="t-woord"><span class="txt"><span>Woordenschat Rappel</span><span class="small muted">'+nw+' woorden · '+(nl===NLISTS?'alle lijsten':nl+(nl===1?' lijst':' lijsten'))+'</span></span><input class="sr" type="checkbox" id="t-woord" data-a="toggle" data-v="woord"'+(S.chosen.woord?' checked':'')+'><span class="sw" aria-hidden="true"></span></label>';
+    h+='<label class="row" for="t-woord"><span class="txt"><span>Woordenschat Rappel</span><span class="small muted">'+nw+' woorden · '+(nl===NLISTS?'alle lijsten':nl+(nl===1?' lijst':' lijsten'))+(function(){ var ws=wordStats(); return ws.seen?' · '+ws.seen+' geoefend, '+ws.vast+' zitten goed':''; })()+'</span></span><input class="sr" type="checkbox" id="t-woord" data-a="toggle" data-v="woord"'+(S.chosen.woord?' checked':'')+'><span class="sw" aria-hidden="true"></span></label>';
     if(S.chosen.woord){ h+='<div style="border-bottom:1px solid var(--line)"><button class="link" style="padding:10px 0" data-a="showLists">'+(S.showLists?'Lijsten verbergen':'Lijsten kiezen')+'</button>'; if(S.showLists){ h+='<div class="lrow2"><button class="link" style="padding:4px 0" data-a="lstAll" data-v="1">Alle</button><button class="link" style="padding:4px 0" data-a="lstAll" data-v="0">Geen</button></div><div class="lgrid">'; for(var li=1;li<=NLISTS;li++) h+='<button class="lb'+(S.lists.indexOf(li)>=0?' on':'')+'" data-a="lst" data-v="'+li+'">'+li+'</button>'; h+='</div><div class="small muted" style="padding-bottom:12px">Vertalingen en voorbeeldzinnen zijn niet uit het boek; ze zijn erbij gemaakt.</div>'; } h+='</div>'; }
     h+='</div><div style="display:flex;flex-direction:column;gap:8px"><span class="small muted">Aantal oefeningen</span><div class="pills">';
     [[10,"10"],[15,"15"],[0,"Alles"]].forEach(function(z){ h+='<button class="pill'+(S.size===z[0]?' on':'')+'" data-a="size" data-v="'+z[0]+'">'+z[1]+'</button>'; });
@@ -674,6 +685,7 @@ function render(){
       h+='<div class="fb"><div><span class="'+(ok?'v-ok':'v-no')+'">'+esc(vtxt)+'</span>'+(showCorr?' <span>Juist: <b>'+esc(corr)+'</b></span>':'')+'</div>';
       if(why) h+='<div class="s15">'+esc(why)+'</div>';
       h+='<div class="s15 muted">'+esc(ex.tip)+'</div>';
+      if(S.rqNote) h+='<div class="s15 muted">Dit woord komt zo dadelijk nog eens terug, in een andere oefening.</div>';
       h+='<div class="saywrap" style="margin-top:4px"><div style="flex-grow:1"><div>'+esc(ex.full)+'</div><div class="s15 muted">'+esc(ex.nl)+'</div></div>'+spk(ex.full)+'</div></div>';
     }
     h+='<div class="bottom">';
@@ -684,7 +696,7 @@ function render(){
   } else {
     var tot=S.queue.length, r=tot?S.score/tot:0;
     var ch=r===1?["Chapeau !","Petje af!"]:(r>=0.7?["Bien joué !","Goed gedaan!"]:["Petit à petit, l'oiseau fait son nid.","Stap voor stap kom je er wel. Letterlijk: beetje bij beetje bouwt de vogel zijn nest."]);
-    var pc=Math.round(r*100); h+='<div class="grow"><div class="ring" style="background:conic-gradient(#E3A587 '+(pc*3.6)+'deg, #ECE6DC 0deg)"><div>'+pc+'%</div></div><div style="text-align:center"><div class="cheer">'+esc(ch[0])+'</div><div class="s15 muted" style="margin-top:4px">'+esc(ch[1])+'</div></div><div style="font-size:18px;text-align:center" class="muted">'+S.score+' van de '+tot+' juist'+(S.round>1?' (fouten opnieuw)':'')+'</div>';
+    var pc=Math.round(r*100); h+='<div class="grow"><div class="ring" style="background:conic-gradient(#E3A587 '+(pc*3.6)+'deg, #ECE6DC 0deg)"><div>'+pc+'%</div></div><div style="text-align:center"><div class="cheer">'+esc(ch[0])+'</div><div class="s15 muted" style="margin-top:4px">'+esc(ch[1])+'</div></div><div style="font-size:18px;text-align:center" class="muted">'+S.score+' van de '+tot+' juist'+(streak()>=2?' · dag '+streak()+' op rij':'')+(S.round>1?' (fouten opnieuw)':'')+'</div>';
     if(S.wrong.length){ h+='<div class="card" style="gap:2px"><div class="small muted">Fouten · komen morgen terug</div>'; S.wrong.forEach(function(id){ h+='<div style="padding:8px 0;border-bottom:1px solid #ECE6DC;display:flex;gap:10px;align-items:center"><span>'+esc(EX[id].label)+'</span></div>'; }); h+='</div>'; }
     else h+='<p style="margin:0;text-align:center">Alles juist.</p>';
     var tc=tomorrowCount(); h+='<p class="s15 muted" style="margin:0;text-align:center">'+(tc?'Morgen '+(tc===1?'staat er 1 oefening':'staan er '+tc+' oefeningen')+' klaar om te herhalen.':'Morgen staat er niets te herhalen.')+'</p>';
