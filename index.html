@@ -910,7 +910,7 @@ function render(){
     var M=MOMENTS[S.mom];
     h+='<div class="grow"><div class="head"><span class="small muted">Petit moment français</span></div>';
     h+='<div class="small muted" style="margin-top:22px;text-transform:uppercase;letter-spacing:.08em">'+esc(M[0])+'</div>';
-    h+='<div class="saywrap" style="margin:8px 0 4px;align-items:flex-start"><h1 style="margin:0;flex-grow:1;font-size:28px;line-height:1.25">'+esc(M[1])+'</h1>'+spk(M[1])+'</div>';
+    h+='<div class="saywrap" style="margin:8px 0 4px;align-items:flex-start"><h1 style="margin:0;flex-grow:1;font-size:28px;line-height:1.25">'+esc(M[1]).split(" / ").join("<br>")+'</h1>'+spk(M[1].split(" / ").join(", "))+'</div>';
     if(M[6]) h+='<div class="s15 muted">— '+esc(M[6])+'</div>';
     if(M[3]) h+='<div class="s15 muted" style="margin-top:12px">Letterlijk: '+esc(M[3])+'</div>';
     h+='<p style="font-size:18px;line-height:1.45;margin:14px 0">'+esc(M[2])+'</p>';
