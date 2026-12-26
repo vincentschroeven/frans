@@ -736,10 +736,92 @@ function daysGet(){ try{ return JSON.parse(localStorage.getItem(DAYS_KEY)||"[]")
 function dayDone(){ var d=daysGet(), t=dayStr(0); if(d.indexOf(t)<0){ d.push(t); d=d.slice(-120); try{ localStorage.setItem(DAYS_KEY, JSON.stringify(d)); }catch(e){} } }
 function streak(){ var d=daysGet(), n=0, o=d.indexOf(dayStr(0))>=0?0:-1; while(d.indexOf(dayStr(o-n))>=0) n++; return n; }
 function wordStats(){ var st=storeGet(), seen=0, vast=0; for(var k in st){ if(k.indexOf("woord|")!==0 || WK[k]===undefined) continue; seen++; if(st[k].done||st[k].box>=3) vast++; } return {seen:seen, vast:vast}; }
+// ---- Petit moment français: één klein ding per dag ----
+// [soort, frans, betekenis, letterlijk, [voorbeeld fr, voorbeeld nl], weetje, bron]
+var MOMENTS=[
+ ["Uitdrukking","Poser un lapin à quelqu'un","Iemand laten zitten: niet komen opdagen.","Iemand een konijn neerzetten.",["Il m'a posé un lapin hier soir.","Hij heeft me gisteravond laten zitten."]],
+ ["Spreektaal","Bof.","Tja, gaat wel. Zeg je als iets je niet echt kan boeien.","",["— Le film était bien ? — Bof.","— Was de film goed? — Tja, gaat wel."]],
+ ["Citaat","Je pense, donc je suis.","Ik denk, dus ik ben.","",null,"De bekendste zin van de Franse filosofie.","René Descartes, 1637"],
+ ["Weetje","La bise","Bij een begroeting geven Franstaligen elkaar kusjes op de wang.","",["On se fait la bise ?","Geven we elkaar een kus?"],"Hoeveel kusjes verschilt per streek: in België meestal één, in Parijs twee, in sommige streken drie of vier."],
+ ["Spreekwoord","L'habit ne fait pas le moine.","Schijn bedriegt: je kunt iemand niet beoordelen op zijn kleren.","Het kleed maakt de monnik niet."],
+ ["Uitdrukking","Avoir le cafard","Zich somber of neerslachtig voelen.","De kakkerlak hebben.",["Depuis la rentrée, j'ai un peu le cafard.","Sinds school weer begon, voel ik me wat somber."]],
+ ["Spreektaal","Ça marche !","Oké, afgesproken!","Dat werkt!",["— On se voit à huit heures ? — Ça marche !","— Zien we elkaar om acht uur? — Oké!"]],
+ ["Uitdrukking","Coûter les yeux de la tête","Peperduur zijn.","De ogen uit je hoofd kosten.",["Ces baskets coûtent les yeux de la tête.","Die sneakers zijn peperduur."]],
+ ["Weetje","Septante et nonante","In België en Zwitserland zeg je septante (70) en nonante (90).","",null,"In Frankrijk zeggen ze soixante-dix en quatre-vingt-dix. Tachtig is in België ook gewoon quatre-vingts."],
+ ["Spreekwoord","Mieux vaut tard que jamais.","Beter laat dan nooit.",""],
+ ["Uitdrukking","Avoir la flemme","Geen zin hebben, te lui zijn om iets te doen.","",["J'ai la flemme de ranger ma chambre.","Ik heb geen zin om mijn kamer op te ruimen."],"Typische spreektaal, je hoort het overal."],
+ ["Citaat","Rien ne sert de courir ; il faut partir à point.","Het heeft geen zin om te rennen; je moet op tijd vertrekken.","",null,"Uit de fabel van de haas en de schildpad.","Jean de La Fontaine, 1668"],
+ ["Spreektaal","T'inquiète.","Geen zorgen, komt goed.","",["— Désolée pour le retard ! — T'inquiète.","— Sorry dat ik te laat ben! — Geen probleem."],"Kort voor « ne t'inquiète pas »."],
+ ["Uitdrukking","Tomber dans les pommes","Flauwvallen.","In de appels vallen.",["Il faisait si chaud qu'elle est tombée dans les pommes.","Het was zo warm dat ze flauwviel."]],
+ ["Weetje","S'il vous plaît, à la belge","In België zeg je « s'il vous plaît » ook als je iemand iets geeft, zoals ons 'alstublieft'.","",null,"In Frankrijk zeg je dan « voilà » of « tenez ». Daar is « s'il vous plaît » alleen om iets te vragen."],
+ ["Uitdrukking","Il pleut des cordes.","Het regent pijpenstelen.","Het regent touwen."],
+ ["Spreekwoord","Quand le chat n'est pas là, les souris dansent.","Als de kat van huis is, dansen de muizen.",""],
+ ["Spreektaal","Je suis crevé(e).","Ik ben kapot, doodmoe.","Ik ben lek.",["Après le match, j'étais crevée.","Na de wedstrijd was ik kapot."]],
+ ["Uitdrukking","Les doigts dans le nez","Met gemak, zonder moeite.","Met de vingers in de neus.",["Elle a réussi l'examen les doigts dans le nez.","Ze is met gemak geslaagd voor het examen."]],
+ ["Citaat","Tous pour un, un pour tous !","Allen voor één, één voor allen!","",null,"Het motto van de drie musketiers.","Alexandre Dumas, 1844"],
+ ["Weetje","Déjeuner, dîner, souper","In België: déjeuner = ontbijt, dîner = middagmaal, souper = avondmaal.","",null,"In Frankrijk is het petit-déjeuner, déjeuner en dîner. Een Fransman die je uitnodigt voor le dîner, verwacht je dus 's avonds."],
+ ["Uitdrukking","Avoir un coup de foudre","Liefde op het eerste gezicht.","Een blikseminslag krijgen.",["Quand je l'ai vu, ça a été le coup de foudre.","Toen ik hem zag, was het liefde op het eerste gezicht."]],
+ ["Spreektaal","Trop bien !","Super, echt leuk!","Te goed!",["On part à la mer samedi ? Trop bien !","We gaan zaterdag naar zee? Super!"]],
+ ["Spreekwoord","C'est en forgeant qu'on devient forgeron.","Al doende leert men.","Door te smeden word je smid.",null,"Ook van toepassing op Frans leren."],
+ ["Uitdrukking","Raconter des salades","Onzin vertellen, iets wijsmaken.","Salades vertellen.",["Arrête de me raconter des salades !","Stop met me dingen wijs te maken!"]],
+ ["Weetje","Tu ou vous ?","Tegen leeftijdsgenoten zeg je meteen tu. Tegen volwassenen die je niet kent zeg je vous.","",["On peut se tutoyer ?","Mogen we 'tu' zeggen tegen elkaar?"],"Tutoyer = tu zeggen, vouvoyer = vous zeggen."],
+ ["Uitdrukking","Être dans la lune","Met je gedachten ergens anders zijn.","In de maan zijn.",["Pardon, j'étais dans la lune. Tu disais quoi ?","Sorry, ik was even weg. Wat zei je?"]],
+ ["Spreektaal","Un truc","Een ding. Handig als je het juiste woord niet weet.","",["C'est quoi, ce truc ?","Wat is dat voor iets?"]],
+ ["Citaat","Le cœur a ses raisons que la raison ne connaît point.","Het hart heeft zijn redenen die het verstand niet kent.","",null,"","Blaise Pascal, 1670"],
+ ["Uitdrukking","Faire la grasse matinée","Uitslapen.","De vette ochtend doen.",["Dimanche, je fais la grasse matinée.","Zondag slaap ik uit."]],
+ ["Spreekwoord","Après la pluie, le beau temps.","Na regen komt zonneschijn.",""],
+ ["Uitdrukking","Casser les pieds à quelqu'un","Iemand op de zenuwen werken.","Iemands voeten breken.",["Tu me casses les pieds avec tes questions !","Je werkt me op de zenuwen met je vragen!"]],
+ ["Weetje","Ça va ?","Bij een begroeting is « Ça va ? » geen echte vraag. Je antwoordt gewoon kort.","",["— Salut, ça va ? — Ça va, et toi ?","— Hoi, alles goed? — Ja, en met jou?"]],
+ ["Spreektaal","Du coup","Dus, daardoor. Een stopwoordje dat je heel vaak hoort.","",["Il pleuvait, du coup on est restés à la maison.","Het regende, dus zijn we thuisgebleven."]],
+ ["Uitdrukking","Avoir un poil dans la main","Erg lui zijn.","Een haar in je hand hebben."],
+ ["Citaat","Il faut cultiver notre jardin.","We moeten onze tuin verzorgen: doe je eigen werk en maak je niet druk over de rest.","",null,"De laatste zin van Candide.","Voltaire, 1759"],
+ ["Uitdrukking","Donner sa langue au chat","Het opgeven bij een raadsel.","Je tong aan de kat geven.",["Je ne sais pas, je donne ma langue au chat.","Ik weet het niet, ik geef het op."]],
+ ["Spreekwoord","Qui se ressemble s'assemble.","Soort zoekt soort.","Wie op elkaar lijkt, komt samen."],
+ ["Weetje","Poisson d'avril !","Op 1 april plakken Franse kinderen stiekem een papieren vis op iemands rug.","Aprilvis!",null,"Daarna roepen ze « Poisson d'avril ! », zoals wij 'Eén april!'."],
+ ["Uitdrukking","Avoir le trac","Plankenkoorts hebben, zenuwachtig zijn voor een optreden of examen.","",["J'ai toujours le trac avant un oral.","Ik ben altijd zenuwachtig voor een mondeling examen."]],
+ ["Spreektaal","Nickel !","Perfect, piekfijn.","Nikkel!",["Ta chambre est nickel.","Je kamer is piekfijn."]],
+ ["Uitdrukking","Quand les poules auront des dents","Met sint-juttemis: nooit.","Als de kippen tanden hebben.",["Il rangera sa chambre quand les poules auront des dents.","Hij ruimt zijn kamer op met sint-juttemis."]],
+ ["Citaat","Ce que l'on conçoit bien s'énonce clairement.","Wat je goed begrijpt, kun je ook duidelijk zeggen.","",null,"","Nicolas Boileau, 1674"],
+ ["Uitdrukking","Avoir la pêche","Vol energie zitten, goedgezind zijn.","De perzik hebben.",["Ce matin, j'ai la pêche !","Vanochtend zit ik vol energie!"]],
+ ["Spreekwoord","Il ne faut pas vendre la peau de l'ours avant de l'avoir tué.","Verkoop de huid niet voor de beer geschoten is.",""],
+ ["Weetje","Le goûter","Het vieruurtje: een tussendoortje na school.","",["Qu'est-ce qu'on prend pour le goûter ?","Wat nemen we als vieruurtje?"]],
+ ["Spreektaal","Kiffer","Iets of iemand echt leuk vinden. Jongerentaal.","",["Je kiffe trop cette chanson.","Ik vind dat liedje echt geweldig."]],
+ ["Uitdrukking","Mettre les pieds dans le plat","Met de deur in huis vallen, onhandig iets gevoeligs zeggen.","Je voeten in de schotel zetten."],
+ ["Uitdrukking","Chercher la petite bête","Muggenziften, overal een fout in zoeken.","Het kleine beestje zoeken."],
+ ["Citaat","La raison du plus fort est toujours la meilleure.","Wie het sterkst is, krijgt altijd gelijk.","",null,"Uit de fabel van de wolf en het lam.","Jean de La Fontaine, 1668"],
+ ["Weetje","Le verlan","Jongeren draaien woorden om: fou wordt ouf, lourd wordt relou (vervelend).","",["Il est relou, ce mec.","Die gast is vervelend."],"Het woord verlan zelf komt van « l'envers » (omgekeerd)."],
+ ["Spreekwoord","Chacun ses goûts.","Over smaak valt niet te twisten.","Ieder zijn smaak."],
+ ["Uitdrukking","Être au bout du rouleau","Op zijn, uitgeput zijn.","Aan het einde van de rol zijn."],
+ ["Spreektaal","Bref.","Kortom. Om een lang verhaal af te ronden.","",["Bref, on a raté le train.","Kortom, we hebben de trein gemist."]],
+ ["Uitdrukking","Ce n'est pas ma tasse de thé.","Dat is niet mijn ding.","Dat is niet mijn kopje thee."],
+ ["Weetje","Oh là là !","Een echt Franse uitroep van verbazing of schrik. Hoe erger, hoe meer « là ».","",["Oh là là, quel bazar !","Oei, wat een rommel!"]],
+ ["Citaat","Rien ne se perd, rien ne se crée, tout se transforme.","Niets gaat verloren, niets wordt gemaakt, alles verandert.","",null,"Zo vat men de wet van behoud van massa samen.","toegeschreven aan Antoine Lavoisier"],
+ ["Uitdrukking","Revenir à nos moutons","Terugkomen op het onderwerp.","Terugkeren naar onze schapen.",["Bon, revenons à nos moutons.","Goed, terug naar waar we het over hadden."]],
+ ["Spreektaal","Ça roule ?","Alles goed? Informele begroeting.","Rolt het?",["— Salut, ça roule ? — Ça roule !","— Hoi, alles goed? — Prima!"]],
+ ["Spreekwoord","Tout vient à point à qui sait attendre.","Geduld wordt beloond.","Alles komt op tijd voor wie kan wachten."],
+ ["Uitdrukking","Avoir le cœur sur la main","Heel gul en vrijgevig zijn.","Het hart op de hand hebben."],
+ ["Weetje","Bonne journée !","Franstaligen wensen elkaar veel: bonne journée, bonne soirée, bon week-end, bon courage.","",null,"In een winkel zeg je bij het weggaan bijna altijd « Bonne journée ! »."],
+ ["Uitdrukking","Il y a anguille sous roche.","Er is iets aan de hand, er zit meer achter.","Er zit een paling onder de rots."],
+ ["Spreektaal","Grave","Echt, heel erg. Jongerentaal.","Ernstig.",["C'est grave bien, ce resto.","Dat restaurant is echt goed."]],
+ ["Citaat","On a souvent besoin d'un plus petit que soi.","We hebben vaak iemand nodig die kleiner is dan wijzelf.","",null,"Uit de fabel van de leeuw en de muis.","Jean de La Fontaine, 1668"],
+ ["Uitdrukking","Ça ne casse pas trois pattes à un canard.","Het is niets bijzonders.","Het breekt geen drie poten van een eend."],
+ ["Weetje","Le 14 juillet et le 21 juillet","Frankrijk viert zijn nationale feestdag op 14 juli, België op 21 juli.","",null,"Op 14 juli 1789 bestormden Parijzenaars de Bastille."],
+ ["Uitdrukking","Se creuser la tête","Zich het hoofd breken.","Zijn hoofd uitgraven.",["Je me suis creusé la tête, mais je n'ai pas trouvé.","Ik heb me het hoofd gebroken, maar ik vond het niet."]],
+ ["Spreektaal","Ouf !","Oef! Bij opluchting.","",["Ouf, j'ai eu mon bus !","Oef, ik heb mijn bus gehaald!"]],
+ ["Uitdrukking","Être soupe au lait","Snel kwaad worden.","Melksoep zijn.",null,"Zoals melk die snel overkookt."]
+];
+var MOMENT_KEY="frans-moment-v1";
+function momentPick(next){
+  var st; try{ st=JSON.parse(localStorage.getItem(MOMENT_KEY)||"{}")||{}; }catch(e){ st={}; }
+  var t=dayStr(0); if(!next && st.day===t && MOMENTS[st.i]) return st.i;
+  var n=MOMENTS.length, i=((st.i===undefined?Math.floor(Math.random()*n):st.i+1))%n;
+  try{ localStorage.setItem(MOMENT_KEY, JSON.stringify({day:t,i:i})); }catch(e){}
+  return i;
+}
 var TALK_KEY="frans-talk-v1";
 function pickTalk(){ var last=[]; try{ last=JSON.parse(localStorage.getItem(TALK_KEY)||"[]"); }catch(e){} var c=[]; for(var i=0;i<TALKS.length;i++) if(last.indexOf(i)<0) c.push(i); if(!c.length) c=TALKS.map(function(_,i){return i;}); var k=c[Math.floor(Math.random()*c.length)]; last.push(k); last=last.slice(-8); try{ localStorage.setItem(TALK_KEY,JSON.stringify(last)); }catch(e){} return k; }
 var S = fresh();
-S.phase="talk"; S.talk={i:pickTalk(),p:0,rev:false,tr:{}};
+S.phase="moment"; S.mom=momentPick(false);
 function norm(x){ return String(x||"").trim().toLowerCase().replace(/[’`]/g,"'").replace(/\s+/g," "); }
 function esc(x){ return String(x).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
 function shuffle(n){ var a=[]; for(var i=0;i<n;i++) a.push(i); for(var j=n-1;j>0;j--){ var k=Math.floor(Math.random()*(j+1)); var t=a[j]; a[j]=a[k]; a[k]=t; } return a; }
@@ -782,6 +864,7 @@ var A = {
   next: function(){ var r={rqNote:false,mic:"",heard:"",answered:false,correct:false,ok2:false,picked:-1,typed:"",typedFinal:"",built:[],revealed:false,mSel:"",mDone:[],mErr:0,mBad:""}; if(S.pos+1>=S.queue.length){ r.phase="end"; dayDone(); } else r.pos=S.pos+1; set(r); window.scrollTo(0,0); autoSay(); },
   talkNext: function(){ var t=S.talk, s=TALKS[t.i].s; if(t.p%2===1 && !t.rev){ t.rev=true; render(); return; } if(t.p>=s.length-1){ A.talkSkip(); return; } t.p++; t.rev=false; render(); if(t.p%2===0) speak(s[t.p][0]); },
   talkSkip: function(){ set({phase:"start"}); },
+  momNext: function(){ set({mom:momentPick(true)}); },
   talkTr: function(v){ S.talk.tr[v]=!S.talk.tr[v]; render(); },
   talkOther: function(){ S.talk={i:pickTalk(),p:0,rev:false,tr:{}}; render(); speak(TALKS[S.talk.i].s[0][0]); },
   retry: function(){ var q=S.wrong.map(function(id){ var e=EX[id]; if(e.gen){ EX.push(verbEx({verb:e.wk.split("|")[1],tense:e.wk.split("|")[2]})); return EX.length-1; } if(e.wi===undefined) return id; EX.push(wordEx(e.wi,{dir:dirOf(e.ty),avoidT:e.ty,avoidC:e.ci})); var n=EX.length-1; KEYIDX[itemKey(EX[n])]=n; return n; }); set({phase:"ex",queue:q,perm:perms(q),wrong:[],pos:0,score:0,round:S.round+1,answered:false,correct:false,ok2:false,picked:-1,typed:"",typedFinal:"",built:[],revealed:false,mSel:"",mDone:[],mErr:0,mBad:""}); window.scrollTo(0,0); autoSay(); },
@@ -796,7 +879,18 @@ var FLOWER = '<svg aria-hidden="true" width="92" height="120" viewBox="0 0 92 12
 
 function render(){
   var h="";
-  if(S.phase==="talk"){
+  if(S.phase==="moment"){
+    var M=MOMENTS[S.mom];
+    h+='<div class="grow"><div class="head"><span class="small muted">Petit moment français</span></div>';
+    h+='<div class="small muted" style="margin-top:22px;text-transform:uppercase;letter-spacing:.08em">'+esc(M[0])+'</div>';
+    h+='<div class="saywrap" style="margin:8px 0 4px;align-items:flex-start"><h1 style="margin:0;flex-grow:1;font-size:28px;line-height:1.25">'+esc(M[1])+'</h1>'+spk(M[1])+'</div>';
+    if(M[6]) h+='<div class="s15 muted">— '+esc(M[6])+'</div>';
+    if(M[3]) h+='<div class="s15 muted" style="margin-top:12px">Letterlijk: '+esc(M[3])+'</div>';
+    h+='<p style="font-size:18px;line-height:1.45;margin:14px 0">'+esc(M[2])+'</p>';
+    if(M[4]) h+='<div class="card"><div class="saywrap"><div style="flex-grow:1"><div>'+esc(M[4][0])+'</div><div class="s15 muted">'+esc(M[4][1])+'</div></div>'+spk(M[4][0])+'</div></div>';
+    if(M[5]) h+='<p class="s15 muted" style="line-height:1.5">'+esc(M[5])+'</p>';
+    h+='</div><div class="bottom"><button class="btn" data-a="talkSkip">Naar de oefeningen</button><button class="link" data-a="momNext" style="align-self:center">Nog een</button></div></div>';
+  } else if(S.phase==="talk"){
     var T=TALKS[S.talk.i], tk=S.talk;
     h+='<div class="grow"><div class="head"><span class="small muted">Even opwarmen · smalltalk</span><button class="link" data-a="talkSkip">Overslaan</button></div>';
     h+='<h1 style="margin:6px 0 2px">'+esc(T.t)+'</h1><p class="s15 muted" style="margin:0 0 14px">'+esc(T.c)+'</p><div class="chat">';
